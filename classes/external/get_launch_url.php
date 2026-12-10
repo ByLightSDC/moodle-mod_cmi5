@@ -99,7 +99,7 @@ class get_launch_url extends external_api {
         $au = $DB->get_record('cmi5_aus', ['id' => $auid, 'cmi5id' => $cmi5->id], '*', MUST_EXIST);
 
         // Build the launch URL.
-        $launchmanager = new launch_manager($cmi5, $context, $cm);
+        $launchmanager = new launch_manager($cmi5, $context, $cm->get_course_module_record());
         $launchurl = $launchmanager->launch($au, $USER->id);
 
         // Determine the launch method: activity-level setting, or AU override.

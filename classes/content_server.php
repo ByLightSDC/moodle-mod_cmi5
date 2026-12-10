@@ -58,10 +58,8 @@ class content_server {
 
         // Build URL: pluginfile.php/contextid/mod_cmi5/content/itemid/path/to/file.html
         // This preserves the directory structure so relative URLs in HTML resolve correctly.
-        $url = $CFG->wwwroot . '/pluginfile.php/' . $context->id . '/mod_cmi5/content/'
-            . $cmi5id . '/' . $filepath;
-
-        return new \moodle_url($url);
+        return \moodle_url::make_file_url($CFG->wwwroot . '/pluginfile.php',
+            '/' . $context->id . '/mod_cmi5/content/' . $cmi5id . '/' . $filepath);
     }
 
     /**
@@ -115,9 +113,7 @@ class content_server {
         $filepath = ltrim($filepath, '/');
         $syscontext = \context_system::instance();
 
-        $url = $CFG->wwwroot . '/pluginfile.php/' . $syscontext->id . '/mod_cmi5/library_content/'
-            . $versionid . '/' . $filepath;
-
-        return new \moodle_url($url);
+        return \moodle_url::make_file_url($CFG->wwwroot . '/pluginfile.php',
+            '/' . $syscontext->id . '/mod_cmi5/library_content/' . $versionid . '/' . $filepath);
     }
 }

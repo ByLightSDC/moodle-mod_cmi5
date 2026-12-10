@@ -84,8 +84,13 @@ if ($resource === 'about') {
     exit;
 }
 
-// OPA backward compat: no PATH_INFO + verb param = legacy synthetic statement flow.
-if (empty($resource) && isset($_GET['verb']) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+// Preserve the legacy route and support OPA's /statements auth-verb lookup.
+// Other statement queries continue through the normal xAPI handler.
+$isopaauthquery = $resource === 'statements'
+    && isset($_GET['verb']) && is_string($_GET['verb'])
+    && preg_match('#^https://rangeos\.engineering/auth/[a-f0-9]{64}$#', $_GET['verb']);
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['verb'])
+        && (empty($resource) || $isopaauthquery)) {
     require_once(__DIR__ . '/lrs_opa_compat.php');
     exit;
 }
