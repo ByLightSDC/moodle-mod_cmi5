@@ -37,6 +37,8 @@ class backup_cmi5_activity_structure_step extends backup_activity_structure_step
      */
     protected function define_structure()
     {
+        global $DB;
+
         $userinfo = $this->get_setting_value('userinfo');
 
         // Define elements.
@@ -76,6 +78,7 @@ class backup_cmi5_activity_structure_step extends backup_activity_structure_step
             'entitlementkey',
             'parentblockid',
             'sortorder',
+            'retired',
         ]);
 
         $blocks = new backup_nested_element('blocks');
@@ -164,8 +167,23 @@ class backup_cmi5_activity_structure_step extends backup_activity_structure_step
         }
 
         // Define sources.
-        $cmi5->set_source_table('cmi5', ['id' => backup::VAR_ACTIVITYID]);
-        $au->set_source_table('cmi5_aus', ['cmi5id' => backup::VAR_PARENTID]);
+        $activity = $DB->get_record('cmi5', ['id' => $this->get_task()->get_activityid()], '*', MUST_EXIST);
+        if (empty($activity->packageversionid) && !empty($activity->packageid)) {
+            // Export the same version used for launch and record its ID for restore.
+            $activity->packageversionid = $DB->get_field('cmi5_packages', 'latestversion',
+                ['id' => $activity->packageid]) ?: null;
+        }
+        $cmi5->set_source_array([$activity]);
+        // A retired AU is only needed to restore learner records that reference it.
+        $aucondition = 'au.retired = 0';
+        if ($userinfo) {
+            $aucondition .= ' OR EXISTS (SELECT 1 FROM {cmi5_au_status} st WHERE st.auid = au.id)
+                              OR EXISTS (SELECT 1 FROM {cmi5_sessions} s WHERE s.auid = au.id)';
+        }
+        $au->set_source_sql("SELECT au.*
+                               FROM {cmi5_aus} au
+                              WHERE au.cmi5id = ? AND ($aucondition)
+                           ORDER BY au.sortorder, au.id", [backup::VAR_PARENTID]);
         $block->set_source_table('cmi5_blocks', ['cmi5id' => backup::VAR_PARENTID]);
 
         if ($userinfo) {
@@ -187,9 +205,11 @@ class backup_cmi5_activity_structure_step extends backup_activity_structure_step
         $cmi5->annotate_files('mod_cmi5', 'package', null);
         // Content files stored in module context with cmi5.id as itemid.
         $cmi5->annotate_files('mod_cmi5', 'content', 'id');
-        // Library content lives in SYSTEM context, keyed by packageversionid (not packageid).
-        $cmi5->annotate_files('mod_cmi5', 'library_content', 'packageversionid',
-            \context_system::instance()->id);
+        // A null itemid would select every version in the system library.
+        if (!empty($activity->packageversionid)) {
+            $cmi5->annotate_files('mod_cmi5', 'library_content', 'packageversionid',
+                \context_system::instance()->id);
+        }
         return $this->prepare_activity_structure($cmi5);
     }
 }
