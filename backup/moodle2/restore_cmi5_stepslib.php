@@ -171,6 +171,8 @@ class restore_cmi5_activity_structure_step extends restore_activity_structure_st
             $data->parentblockid = $this->get_mappingid('cmi5_block', $data->parentblockid);
         }
 
+        // Older backups omitted retirement state and restored every AU as active.
+        $data->retired = (int) ($data->retired ?? 0);
         $newitemid = $DB->insert_record('cmi5_aus', $data);
         $this->set_mapping('cmi5_au', $oldid, $newitemid);
     }
